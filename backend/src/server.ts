@@ -31,16 +31,22 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-app.get('/api/health', (_req, res) => {
-  res.json({ success: true, message: 'Luxe & Co API is running' });
-});
+const mountApiRoutes = (base: string) => {
+  app.get(`${base}/health`, (_req, res) => {
+    res.json({ success: true, message: 'Luxe & Co API is running' });
+  });
+  app.use(`${base}/auth`, authRoutes);
+  app.use(`${base}/products`, productRoutes);
+  app.use(`${base}/cart`, cartRoutes);
+  app.use(`${base}/orders`, orderRoutes);
+  app.use(`${base}/reviews`, reviewRoutes);
+  app.use(`${base}/coupons`, couponRoutes);
+};
 
-app.use('/api/auth', authRoutes);
-app.use('/api/products', productRoutes);
-app.use('/api/cart', cartRoutes);
-app.use('/api/orders', orderRoutes);
-app.use('/api/reviews', reviewRoutes);
-app.use('/api/coupons', couponRoutes);
+// Local dev: http://localhost:5000/api/*
+mountApiRoutes('/api');
+// Vercel rewrite: /api/backend/* → backend service
+mountApiRoutes('/api/backend');
 
 app.use(notFound);
 app.use(errorHandler);
@@ -55,9 +61,11 @@ const start = async () => {
       await runSeed();
     }
 
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
-    });
+    if (!process.env.VERCEL) {
+      app.listen(PORT, () => {
+        console.log(`Server running on port ${PORT}`);
+      });
+    }
   } catch (error) {
     console.error('Failed to start server:', error);
     process.exit(1);
